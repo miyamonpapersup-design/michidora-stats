@@ -6,9 +6,14 @@
 const fs = require('fs');
 
 const HOST = process.env.POSTHOG_HOST || 'https://eu.posthog.com';
-const ID = process.env.POSTHOG_PROJECT_ID || '';
-const KEY = process.env.POSTHOG_API_KEY || '';
-if (!/^\d+$/.test(ID) || !KEY) { console.error('POSTHOG_PROJECT_ID（数字）と POSTHOG_API_KEY を入れてください'); process.exit(1); }
+// 貼り付けた値のまわりの空白・引用符・「名前=」は取る。プロジェクトIDは PostHog の URL（…/project/12345/…）を貼っても読める
+const unq = (v) => v.trim().replace(/^["']|["']$/g, '').trim();
+const clean = (v, name) => unq(unq(String(v || '')).replace(new RegExp('^' + name + '\\s*=\\s*'), ''));
+const rawId = clean(process.env.POSTHOG_PROJECT_ID, 'POSTHOG_PROJECT_ID');
+const ID = /^\d+$/.test(rawId) ? rawId : (rawId.match(/project\/(\d+)/) || [])[1] || '';
+const KEY = clean(process.env.POSTHOG_API_KEY, 'POSTHOG_API_KEY');
+if (!ID) { console.error(`POSTHOG_PROJECT_ID が数字として読めません（${rawId.length}文字、${rawId ? '数字以外が入っています' : '空です'}）`); process.exit(1); }
+if (!KEY) { console.error('POSTHOG_API_KEY が空です'); process.exit(1); }
 
 const SQL = `SELECT uniq(distinct_id) AS people, uniqIf(distinct_id, toInt(properties.passed) = 1) AS passed
 FROM events WHERE event = 'sotsu_result'`;
